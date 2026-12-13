@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "source": "mock",
+  "device_id": "node_01",
+  "location_id": "balcony_01",
+  "run_id": "boot_001",
+  "sequence_id": 42,
+  "captured_at": "2026-11-30T02:15:00Z",
+  "temperature_c": 25.4,
+  "humidity_pct": 62.0,
+  "light_lux": 420.0,
+  "soil_raw": 580,
+  "soil_relative_pct": 49.1,
+  "lamp_status": null,
+  "quality_flag": "ok"
+}
