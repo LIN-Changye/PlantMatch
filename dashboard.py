@@ -18,11 +18,12 @@ PLANTS_CSV = next(
         for p in [
             ROOT_DIR / "plant_database.csv",
             ROOT_DIR / "data" / "plant_database.csv",
+            ROOT_DIR / "data" / "plants" / "plant_database.csv",
             ROOT_DIR / "software_handoff" / "data" / "plant_database.csv",
         ]
         if p.exists()
     ),
-    ROOT_DIR / "data" / "plant_database.csv",
+    ROOT_DIR / "data" / "plants" / "plant_database.csv",
 )
 
 PAGE = """<!doctype html><html lang="zh-HK"><meta charset="utf-8">
