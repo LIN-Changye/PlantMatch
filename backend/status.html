@@ -1,0 +1,15 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="3">
+<title>PlantMatch · 房间采集</title>
+<style>
+body{max-width:900px;margin:6vh auto;padding:0 5%;background:#f5f6ee;color:#163f32;font:16px/1.6 system-ui}header,main{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #cbd5ca;padding-bottom:16px;align-items:center}
+b{font-size:24px}h1{margin:32px 0 4px}small,footer{color:#546b61}section{flex:1;min-width:125px;background:white;padding:16px;border-radius:16px}strong{font-size:24px;display:block}aside{margin:18px 0 26px;background:{{'#174c3c' if ok else '#704a20'}};color:white;padding:18px;border-radius:16px}table{border-collapse:collapse;width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}td,th{padding:10px 8px;border-bottom:1px solid #d3ddd2;text-align:right}th{font-size:14px}div{overflow:auto}footer{margin-top:20px;font-size:14px}
+</style><header><b>PlantMatch</b><small>房间采集 · 香港时间 · 每 3 秒刷新</small></header>
+<h1>{{ title }}</h1><aside>{{tip}}</aside>
+<main><section>电脑热点地址<strong>{{'已检测到' if ip else '未检测到'}}</strong>192.168.137.1</section>
+<section>最近 POST<strong>{{s.code or '—'}}</strong>{{clock(s.post)}}</section>
+<section>最近上传后待补传<strong>{{s.behind if s.behind!=None else '未知'}}</strong>该次上报的估计值</section>
+<section>缓存溢出丢弃<strong>{{s.lost if s.lost!=None else '未知'}}</strong>本次开机累计</section></main>
+<h3>最近入库的 node_01 实测记录</h3>
+<div><table><tr>{% for h in ['编号','采样（估算）','入库','°C','%RH','lx','土壤 ADC'] %}<th>{{h}}</th>{% endfor %}</tr>
+{% for r in rows %}<tr><td>{{r.record_id}}</td><td>{{stamp(r.captured_at)}}</td><td>{{stamp(r.received_at)}}</td>{% for key in ['temperature_c','humidity_pct','light_lux','soil_raw'] %}<td>{{r[key] if r[key]!=None else '—'}}</td>{% endfor %}</tr>{% endfor %}</table></div>
+<footer>旧版校时请求 {{clock(s.options)}} · 页面只显示电脑收到的消息。离线时无法实时查看板上缓存。旧版没有上报队列长度，显示为未知。历史记录会保留。</footer></html>
