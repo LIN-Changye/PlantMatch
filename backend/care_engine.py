@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, asdict
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from backend.feature_extraction import EnvironmentFeatures
 from backend.recommendation import PlantSpec
 
-HK_TZ = ZoneInfo("Asia/Hong_Kong")
+try:
+    HK_TZ = ZoneInfo("Asia/Hong_Kong")
+except ZoneInfoNotFoundError:
+    HK_TZ = timezone(timedelta(hours=8), name="HKT")
 
 WATER_RULE_LABELS = {
     "evenly_moist": "保持均勻微潤（盆底須排水通暢）",
@@ -110,14 +113,32 @@ def generate_care_advice(
             f"視窗內日照積分代理值為 {features.lux_hours_proxy or 0:.1f} lux·h（僅供參考，不等同 DLI）。可用窗光：{opts_str}。"
         )
     else:
-        max_opt = max((
-            {"low_indirect": 807.0, "medium_indirect": 2153.0, "bright_indirect": 5000.0, "part_sun": 4000.0, "sunny": 10000.0}.get(o, 3000.0)
-            for o in plant.light_options
-        ), default=3000.0)
-        min_opt = min((
-            {"low_indirect": 269.0, "medium_indirect": 807.0, "bright_indirect": 2153.0, "part_sun": 1000.0, "sunny": 2000.0}.get(o, 500.0)
-            for o in plant.light_options
-        ), default=500.0)
+        max_opt = max(
+            (
+                {
+                    "low_indirect": 807.0,
+                    "medium_indirect": 2153.0,
+                    "bright_indirect": 5000.0,
+                    "part_sun": 4000.0,
+                    "sunny": 10000.0,
+                }.get(o, 3000.0)
+                for o in plant.light_options
+            ),
+            default=3000.0,
+        )
+        min_opt = min(
+            (
+                {
+                    "low_indirect": 269.0,
+                    "medium_indirect": 807.0,
+                    "bright_indirect": 2153.0,
+                    "part_sun": 1000.0,
+                    "sunny": 2000.0,
+                }.get(o, 500.0)
+                for o in plant.light_options
+            ),
+            default=500.0,
+        )
 
         if mean_lux < min_opt * 0.6:
             lighting = f"近期均照 {mean_lux:.0f} lux 偏弱（窗光選項：{opts_str}），建議移至較明亮窗位或留意補光時長。"
