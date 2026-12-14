@@ -72,7 +72,7 @@ def load_plant_database(plants_path: str | Path = "data/plant_database.csv") -> 
     if not base.exists():
         for fallback in [
             Path("plant_database.csv"),
-            Path("data/plants/plant_database.csv"),
+            Path("data/plant_database.csv"),
             Path("software_handoff/data/plant_database.csv"),
         ]:
             if fallback.exists():
@@ -149,7 +149,6 @@ def _score_temp_window(val: float, low: Optional[float], high: Optional[float], 
 
 
 def _score_single_option(lux: float, opt: str) -> float:
-    # 依 references.md：low_indirect ~269-807 lux, medium_indirect ~807-2,153 lux, bright_indirect >2,153 lux
     if opt == "low_indirect":
         if 269.0 <= lux <= 807.0:
             return 1.0
@@ -192,7 +191,7 @@ def _score_light_options(features: EnvironmentFeatures, plant: PlantSpec) -> Tup
     if best_score >= 1.0:
         return 1.0, f"平均光照 {lux:.0f} lux 符合可用窗光選項（{opts_txt}）。"
     if best_score >= 0.5:
-        return 0.5, f"平均光照 {lux:.0f} lux 接近可用窗光選項（{opts_txt}），可結合窗位日照時長調整。"
+        return 0.5, f"平均光照 {lux:.0f} lux 接近可用窗光選項（{opts_txt}），可結合日照時長微調。"
     return 0.0, f"平均光照 {lux:.0f} lux 與可用窗光選項（{opts_txt}）落差較大。"
 
 
@@ -205,7 +204,7 @@ def _score_humidity(features: EnvironmentFeatures, plant: PlantSpec) -> Tuple[Op
     if pref == "ordinary_indoor":
         if 35.0 <= rh <= 75.0:
             return 1.0, f"平均空氣濕度 {rh:.1f}% 屬一般室內舒適範圍。"
-        return 0.5, f"平均空氣濕度 {rh:.1f}% 略偏離一般室內常見區間。"
+        return 0.5, f"平均空氣濕度 {rh:.1f}% 略偏離一般室內常見範圍。"
     if pref == "prefers_humid":
         if rh >= 60.0:
             return 1.0, f"平均空氣濕度 {rh:.1f}% 符合喜濕潤空氣偏好。"
@@ -217,16 +216,16 @@ def _score_humidity(features: EnvironmentFeatures, plant: PlantSpec) -> Tuple[Op
             return 1.0, f"平均空氣濕度 {rh:.1f}% 尚可避免乾風影響。"
         return 0.5, f"平均空氣濕度 {rh:.1f}% 偏低，需留意避免乾風直吹。"
     if pref == "dry_air_tolerant":
-        return 1.0, f"具耐乾燥空氣特性（平均 RH {rh:.1f}%）。"
+        return 1.0, f"耐乾燥空氣，目前平均空氣濕度 {rh:.1f}% 亦合適。"
     if pref == "prefers_drier_air":
         if rh <= 65.0:
             return 1.0, f"平均空氣濕度 {rh:.1f}% 符合偏好較乾空氣。"
         return 0.5, f"平均空氣濕度 {rh:.1f}% 偏高，需留意通風。"
     if pref == "humid_tolerant":
-        return 1.0, f"具耐濕熱特性（平均 RH {rh:.1f}%）。"
+        return 1.0, f"可耐濕熱，目前平均空氣濕度 {rh:.1f}%。"
     if pref == "avoid_hot_humid":
         if features.temp_mean is not None and features.temp_mean >= 28.0 and rh >= 75.0:
-            return 0.0, f"目前高溫（{features.temp_mean:.1f}°C）與高濕（{rh:.1f}%）同時出現，需防抑制生長。"
+            return 0.0, f"目前高溫（{features.temp_mean:.1f}°C）與高濕（{rh:.1f}%）同時出現，可能抑制生長。"
         return 0.5, f"目前未見明顯高溫高濕疊加（均溫 {features.temp_mean or '-'}°C、均濕 {rh:.1f}%）。"
 
     return None, ""
@@ -246,25 +245,30 @@ def recommend_plants(
         reasons: List[str] = []
         risks: List[str] = []
 
-        # 1. 溫度維度：優先用生長適溫上下限；否則用日/夜參考點分別比對
+        # 1. 溫度維度
         t_score: Optional[float] = None
         if features.temp_mean is not None and (p.temp_growth_min_c is not None or p.temp_growth_max_c is not None):
             t_score = _score_temp_window(features.temp_mean, p.temp_growth_min_c, p.temp_growth_max_c, tol=2.0)
             if t_score is not None:
                 rng = f"{p.temp_growth_min_c if p.temp_growth_min_c is not None else '?'}–{p.temp_growth_max_c if p.temp_growth_max_c is not None else '?'}°C"
-                reasons.append(f"均溫 {features.temp_mean:.1f}°C 對照生長適溫（{rng}）得分 {t_score}。")
+                if t_score >= 1.0:
+                    reasons.append(f"平均氣溫 {features.temp_mean:.1f}°C 落在生長適溫（{rng}）內。")
+                elif t_score >= 0.5:
+                    reasons.append(f"平均氣溫 {features.temp_mean:.1f}°C 接近生長適溫（{rng}）邊緣。")
+                else:
+                    reasons.append(f"平均氣溫 {features.temp_mean:.1f}°C 超出生長適溫（{rng}）。")
         else:
             sub_t: List[float] = []
             if features.day_temp_mean is not None and p.temp_day_target_c is not None:
                 s_day = _score_temp_window(features.day_temp_mean, p.temp_day_target_c - 2.5, p.temp_day_target_c + 2.5, tol=2.0)
                 if s_day is not None:
                     sub_t.append(s_day)
-                    reasons.append(f"日間均溫 {features.day_temp_mean:.1f}°C 對照日間參考 {p.temp_day_target_c:.1f}°C。")
+                    reasons.append(f"日間均溫 {features.day_temp_mean:.1f}°C 接近日間參考 {p.temp_day_target_c:.1f}°C。")
             if features.night_temp_mean is not None and p.temp_night_target_c is not None:
                 s_night = _score_temp_window(features.night_temp_mean, p.temp_night_target_c - 2.5, p.temp_night_target_c + 2.5, tol=2.0)
                 if s_night is not None:
                     sub_t.append(s_night)
-                    reasons.append(f"夜間均溫 {features.night_temp_mean:.1f}°C 對照夜間參考 {p.temp_night_target_c:.1f}°C。")
+                    reasons.append(f"夜間均溫 {features.night_temp_mean:.1f}°C 接近夜間參考 {p.temp_night_target_c:.1f}°C。")
             if sub_t:
                 t_score = round(sum(sub_t) / len(sub_t), 2)
 
@@ -272,7 +276,6 @@ def recommend_plants(
             scores.append(t_score)
             dims.append("temperature")
 
-        # 已知高溫/低溫極端風險單列，不靠高總分掩蓋
         if p.temp_growth_max_c is not None and features.temp_max is not None and features.temp_max > p.temp_growth_max_c + 3.0:
             risks.append(f"高溫偏離風險：最高溫 {features.temp_max:.1f}°C 高於生長適溫上限 {p.temp_growth_max_c:.1f}°C 逾 3°C。")
         if p.temp_growth_min_c is not None and features.temp_min is not None and features.temp_min < p.temp_growth_min_c - 3.0:
@@ -309,7 +312,7 @@ def recommend_plants(
                     eligible=False,
                     score=None,
                     dimensions_used=dims,
-                    reasons=reasons or [f"可用定量／感測維度不足 2 維（僅有定性溫度 '{p.temp_preference or '無'}'），暂不輸出分數。"],
+                    reasons=reasons or [f"可用評估維度不足 2 維（僅有定性溫度 '{p.temp_preference or '無'}'），暫不輸出分數。"],
                     risks=risks,
                     care_note_zh=p.care_note_zh,
                     reference_id=p.reference_id,
