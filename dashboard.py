@@ -56,8 +56,8 @@ footer{margin-top:26px;font-size:14px;line-height:1.6}
 <form class="toolbar" method="get">
   <label>来源：
     <select name="source">
-      <option value="real" {% if source=='real' %}selected{% endif %}>实测数据 (real)</option>
-      <option value="mock" {% if source=='mock' %}selected{% endif %}>模拟数据 (mock)</option>
+      <option value="real" {% if data_source=='real' %}selected{% endif %}>实测数据 (real)</option>
+      <option value="mock" {% if data_source=='mock' %}selected{% endif %}>模拟数据 (mock)</option>
     </select>
   </label>
   <label>位置：
@@ -108,7 +108,7 @@ footer{margin-top:26px;font-size:14px;line-height:1.6}
   {% endif %}
   <main>
     <section>均温 / 最低 / 最高<strong>{{ features.temp_mean if features.temp_mean!=None else '—' }} <small>°C</small></strong><small>{{ features.temp_min if features.temp_min!=None else '—' }} ~ {{ features.temp_max if features.temp_max!=None else '—' }} °C</small></section>
-    <section>均照 / 積分代理<strong>{{ features.light_mean if features.light_mean!=None else '—' }} <small>lx</small></strong><small>{{ features.lux_hours_proxy if features.lux_hours_proxy!=None else '—' }} lx·h</small></section>
+    <section>均照 / 积分代理<strong>{{ features.light_mean if features.light_mean!=None else '—' }} <small>lx</small></strong><small>{{ features.lux_hours_proxy if features.lux_hours_proxy!=None else '—' }} lx·h</small></section>
     <section>平均空气湿度<strong>{{ features.humidity_mean if features.humidity_mean!=None else '—' }} <small>%</small></strong><small>{{ features.humidity_min if features.humidity_min!=None else '—' }} ~ {{ features.humidity_max if features.humidity_max!=None else '—' }} %</small></section>
     <section>土壤状态<strong>{{ ('%.1f%%' % features.soil_rel_mean) if features.soil_calibrated and features.soil_rel_mean!=None else '待校准' }}</strong><small>{% if features.soil_raw_mean!=None %}原始 ADC 均值 {{ features.soil_raw_mean }}{% else %}无土壤读数{% endif %}</small></section>
   </main>
@@ -160,9 +160,9 @@ footer{margin-top:26px;font-size:14px;line-height:1.6}
 
 @app.get("/")
 def home():
-    source = request.args.get("source", "real")
-    if source not in {"real", "mock"}:
-        source = "real"
+    data_source = request.args.get("source", "real")
+    if data_source not in {"real", "mock"}:
+        data_source = "real"
     location_id = request.args.get("location_id") or None
     auto_refresh = request.args.get("refresh") == "1"
 
@@ -173,15 +173,15 @@ def home():
             if location_id:
                 row = db.execute(
                     "SELECT * FROM readings WHERE source = ? AND location_id = ? ORDER BY record_id DESC LIMIT 1",
-                    (source, location_id),
+                    (data_source, location_id),
                 ).fetchone()
             else:
                 row = db.execute(
                     "SELECT * FROM readings WHERE source = ? ORDER BY record_id DESC LIMIT 1",
-                    (source,),
+                    (data_source,),
                 ).fetchone()
 
-    features = extract_features(db_path=DB, source=source, location_id=location_id)
+    features = extract_features(db_path=DB, source=data_source, location_id=location_id)
     plants = load_plant_database(PLANTS_CSV)
     rec = recommend_plants(features=features, plants=plants, top_k=3)
 
@@ -197,13 +197,13 @@ def home():
             selected_plant = plants[0]
 
     advice = generate_care_advice(plant=selected_plant, features=features) if selected_plant else None
-    locations = list_locations(DB, source=source)
+    locations = list_locations(DB, source=data_source)
 
     if not row:
         return render_template_string(
             PAGE,
             r=None,
-            source=source,
+            data_source=data_source,
             location_id=location_id or "",
             locations=locations,
             plants=plants,
@@ -251,7 +251,7 @@ def home():
         title=title,
         tip=tip,
         fields=fields,
-        source=source,
+        data_source=data_source,
         location_id=location_id or "",
         locations=locations,
         plants=plants,
