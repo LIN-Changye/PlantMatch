@@ -12,6 +12,11 @@ try:
 except ZoneInfoNotFoundError:
     HK_TZ = timezone(timedelta(hours=8), name="HKT")
 
+TEMP_REASONABLE_MIN = -20.0
+TEMP_REASONABLE_MAX = 60.0
+HUMIDITY_REASONABLE_MIN = 1.0
+HUMIDITY_REASONABLE_MAX = 100.0
+
 
 @dataclass
 class EnvironmentFeatures:
@@ -20,6 +25,7 @@ class EnvironmentFeatures:
     total_rows_matched: int
     valid_records: int
     invalid_excluded: int
+    outlier_count: int
     start_time: Optional[str]
     end_time: Optional[str]
     span_hours: float
@@ -150,9 +156,9 @@ def extract_features(
     invalid_excluded = len(all_rows) - len(valid_rows)
 
     if invalid_excluded > 0:
-        notes.append(f"已自動排除 {invalid_excluded} 筆 quality_flag='invalid' 的異常測試資料。")
+        notes.append(f"已自動排除 {invalid_excluded} 筆標記為 invalid 的測試資料。")
     if source != "real":
-        notes.append(f"目前資料來源為 '{source}'（非正式實測資料，僅作測試驗證）。")
+        notes.append(f"目前資料來源為 '{source}'（模擬測試資料，僅供驗證）。")
 
     if not valid_rows:
         notes.append("目前篩選條件下沒有有效感測紀錄。")
@@ -162,6 +168,7 @@ def extract_features(
             total_rows_matched=len(all_rows),
             valid_records=0,
             invalid_excluded=invalid_excluded,
+            outlier_count=0,
             start_time=None,
             end_time=None,
             span_hours=0.0,
@@ -191,7 +198,7 @@ def extract_features(
     span_hours = round((end_dt - start_dt).total_seconds() / 3600.0, 3) if (start_dt and end_dt) else 0.0
     is_short_window = span_hours < 24.0
     if is_short_window:
-        notes.append(f"目前觀測時長為 {span_hours:.2f} 小時（未滿 24 小時），推薦與評估屬於短時／初步結果。")
+        notes.append(f"目前觀測時長為 {span_hours:.2f} 小時（未滿 24 小時），推薦與評估屬於短時初步結果。")
 
     if span_hours > 0 and expected_interval_sec > 0:
         expected_count = max(1.0, (span_hours * 3600.0) / expected_interval_sec + 1.0)
@@ -199,11 +206,18 @@ def extract_features(
     else:
         completeness_pct = 100.0 if len(valid_rows) == 1 else 0.0
 
-    temp_entries: List[tuple[Optional[datetime], float]] = [
-        (r["_effective_dt"], float(r["temperature_c"]))
-        for r in valid_rows
-        if r.get("temperature_c") is not None
-    ]
+    # 偵測明顯超出室內合理範圍的極端異常讀數，单独提示
+    temp_outliers: List[float] = []
+    hum_outliers: List[float] = []
+
+    temp_entries: List[tuple[Optional[datetime], float]] = []
+    for r in valid_rows:
+        if r.get("temperature_c") is not None:
+            t = float(r["temperature_c"])
+            if t < TEMP_REASONABLE_MIN or t > TEMP_REASONABLE_MAX:
+                temp_outliers.append(t)
+            temp_entries.append((r["_effective_dt"], t))
+
     temps = [t for _, t in temp_entries]
 
     day_temps: List[float] = []
@@ -216,7 +230,24 @@ def extract_features(
             else:
                 night_temps.append(t)
 
-    hums = [float(r["humidity_pct"]) for r in valid_rows if r.get("humidity_pct") is not None]
+    hums: List[float] = []
+    for r in valid_rows:
+        if r.get("humidity_pct") is not None:
+            h = float(r["humidity_pct"])
+            if h < HUMIDITY_REASONABLE_MIN or h > HUMIDITY_REASONABLE_MAX:
+                hum_outliers.append(h)
+            hums.append(h)
+
+    outlier_count = len(temp_outliers) + len(hum_outliers)
+    if temp_outliers:
+        notes.append(
+            f"偵測到 {len(temp_outliers)} 筆異常溫度極端值（最低 {min(temp_outliers):.1f}°C、最高 {max(temp_outliers):.1f}°C），可能是感測器短暫掉線或雜訊。"
+        )
+    if hum_outliers:
+        notes.append(
+            f"偵測到 {len(hum_outliers)} 筆異常空氣濕度極端值（最低 {min(hum_outliers):.1f}%、最高 {max(hum_outliers):.1f}%），建議留意感測器穩定性。"
+        )
+
     lux_points = [
         (r["_effective_dt"], float(r["light_lux"]))
         for r in valid_rows
@@ -239,9 +270,9 @@ def extract_features(
     soil_calibrated = len(soil_rels) > 0
     if not soil_calibrated:
         if soil_raws:
-            notes.append("土壤濕度目前僅有未校準 ADC 原始值（soil_raw），尚未換算為相對濕度，選種與澆水建議不作定量百分比判斷。")
+            notes.append("土壤濕度目前僅有未校準原始讀數（soil_raw），尚未換算為百分比，澆水建議以人工手查盆土為主。")
         else:
-            notes.append("目前時段無土壤感測讀數。")
+            notes.append("目前時段沒有土壤感測讀數。")
 
     latest = {k: v for k, v in valid_rows[-1].items() if not k.startswith("_")}
     latest["effective_time"] = valid_rows[-1]["_effective_ts"]
@@ -252,6 +283,7 @@ def extract_features(
         total_rows_matched=len(all_rows),
         valid_records=len(valid_rows),
         invalid_excluded=invalid_excluded,
+        outlier_count=outlier_count,
         start_time=valid_rows[0]["_effective_ts"],
         end_time=valid_rows[-1]["_effective_ts"],
         span_hours=span_hours,
