@@ -156,12 +156,12 @@ def extract_features(
     invalid_excluded = len(all_rows) - len(valid_rows)
 
     if invalid_excluded > 0:
-        notes.append(f"已自動排除 {invalid_excluded} 筆標記為 invalid 的測試資料。")
+        notes.append(f"Excluded {invalid_excluded} test records marked as 'invalid'.")
     if source != "real":
-        notes.append(f"目前資料來源為 '{source}'（模擬測試資料，僅供驗證）。")
+        notes.append(f"Current source is '{source}' (mock test data for verification only).")
 
     if not valid_rows:
-        notes.append("目前篩選條件下沒有有效感測紀錄。")
+        notes.append("No valid sensor records match the current filter.")
         return EnvironmentFeatures(
             source=source,
             location_id=location_id,
@@ -198,7 +198,7 @@ def extract_features(
     span_hours = round((end_dt - start_dt).total_seconds() / 3600.0, 3) if (start_dt and end_dt) else 0.0
     is_short_window = span_hours < 24.0
     if is_short_window:
-        notes.append(f"目前觀測時長為 {span_hours:.2f} 小時（未滿 24 小時），推薦與評估屬於短時初步結果。")
+        notes.append(f"Observation span is {span_hours:.2f} hours (< 24h); recommendations and evaluations are preliminary.")
 
     if span_hours > 0 and expected_interval_sec > 0:
         expected_count = max(1.0, (span_hours * 3600.0) / expected_interval_sec + 1.0)
@@ -206,7 +206,7 @@ def extract_features(
     else:
         completeness_pct = 100.0 if len(valid_rows) == 1 else 0.0
 
-    # 偵測明顯超出室內合理範圍的極端異常讀數，单独提示
+    # Detect extreme readings outside reasonable indoor bounds and surface warnings
     temp_outliers: List[float] = []
     hum_outliers: List[float] = []
 
@@ -241,11 +241,11 @@ def extract_features(
     outlier_count = len(temp_outliers) + len(hum_outliers)
     if temp_outliers:
         notes.append(
-            f"偵測到 {len(temp_outliers)} 筆異常溫度極端值（最低 {min(temp_outliers):.1f}°C、最高 {max(temp_outliers):.1f}°C），可能是感測器短暫掉線或雜訊。"
+            f"Detected {len(temp_outliers)} extreme temperature readings (min {min(temp_outliers):.1f}°C, max {max(temp_outliers):.1f}°C), possibly due to brief sensor dropout or noise."
         )
     if hum_outliers:
         notes.append(
-            f"偵測到 {len(hum_outliers)} 筆異常空氣濕度極端值（最低 {min(hum_outliers):.1f}%、最高 {max(hum_outliers):.1f}%），建議留意感測器穩定性。"
+            f"Detected {len(hum_outliers)} extreme air humidity readings (min {min(hum_outliers):.1f}%, max {max(hum_outliers):.1f}%); check sensor stability."
         )
 
     lux_points = [
@@ -270,9 +270,9 @@ def extract_features(
     soil_calibrated = len(soil_rels) > 0
     if not soil_calibrated:
         if soil_raws:
-            notes.append("土壤濕度目前僅有未校準原始讀數（soil_raw），尚未換算為百分比，澆水建議以人工手查盆土為主。")
+            notes.append("Soil moisture only has uncalibrated raw readings (soil_raw) and no percentage conversion yet; check soil manually before watering.")
         else:
-            notes.append("目前時段沒有土壤感測讀數。")
+            notes.append("No soil moisture readings in the current window.")
 
     latest = {k: v for k, v in valid_rows[-1].items() if not k.startswith("_")}
     latest["effective_time"] = valid_rows[-1]["_effective_ts"]
