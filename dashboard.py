@@ -26,10 +26,10 @@ PLANTS_CSV = next(
     ROOT_DIR / "data" / "plants" / "plant_database.csv",
 )
 
-PAGE = """<!doctype html><html lang="zh-HK"><meta charset="utf-8">
+PAGE = """<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 {% if auto_refresh %}<meta http-equiv="refresh" content="3">{% endif %}
-<title>PlantMatch · 监测、推荐与养护</title>
+<title>PlantMatch · Monitoring, Recommendation &amp; Care</title>
 <style>
 body{background:#f4f5ed;color:#163f32;font:16px system-ui;margin:5vh auto;padding:0 5%;max-width:980px}
 header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #c7d3c6;padding-bottom:16px;gap:12px;flex-wrap:wrap}
@@ -51,41 +51,41 @@ footer{margin-top:26px;font-size:14px;line-height:1.6}
 </style>
 <header>
   <b>PlantMatch</b>
-  <small>IERG4230 · {{ '每 3 秒自动刷新' if auto_refresh else '已暂停自动刷新（方便选植物/看推荐）' }}</small>
+  <small>IERG4230 · {{ 'Auto-refresh every 3s' if auto_refresh else 'Auto-refresh paused (easier for selecting plants & viewing recommendations)' }}</small>
 </header>
 
 <form class="toolbar" method="get">
-  <label>来源：
+  <label>Source:
     <select name="source">
-      <option value="real" {% if data_source=='real' %}selected{% endif %}>实测数据 (real)</option>
-      <option value="mock" {% if data_source=='mock' %}selected{% endif %}>模拟数据 (mock)</option>
+      <option value="real" {% if data_source=='real' %}selected{% endif %}>Real Telemetry (real)</option>
+      <option value="mock" {% if data_source=='mock' %}selected{% endif %}>Mock Data (mock)</option>
     </select>
   </label>
-  <label>位置：
+  <label>Location:
     <select name="location_id">
-      <option value="">全部位置</option>
+      <option value="">All Locations</option>
       {% for loc in locations %}
       <option value="{{ loc }}" {% if location_id==loc %}selected{% endif %}>{{ loc }}</option>
       {% endfor %}
     </select>
   </label>
   {% if plants %}
-  <label>养护植物：
+  <label>Plant for Care:
     <select name="plant_id">
       {% for p in plants %}
-      <option value="{{ p.plant_id }}" {% if selected_plant and selected_plant.plant_id==p.plant_id %}selected{% endif %}>{{ p.name_zh_hk }} ({{ p.plant_id }})</option>
+      <option value="{{ p.plant_id }}" {% if selected_plant and selected_plant.plant_id==p.plant_id %}selected{% endif %}>{{ p.name_en or p.name_zh_hk }} ({{ p.plant_id }})</option>
       {% endfor %}
     </select>
   </label>
   {% endif %}
-  <label><input type="checkbox" name="refresh" value="1" {% if auto_refresh %}checked{% endif %}> 3秒刷新</label>
-  <button type="submit">更新视图</button>
+  <label><input type="checkbox" name="refresh" value="1" {% if auto_refresh %}checked{% endif %}> 3s Refresh</label>
+  <button type="submit">Update View</button>
 </form>
 
 {% if r %}
   <h1>{{ title }}</h1>
-  <p><em class="badge">{{ '模拟数据' if r.source=='mock' else '实测数据' }}</em> {{ r.device_id }} · #{{ r.sequence_id }} · 位置 {{ r.location_id }}</p>
-  <small>香港时间 {{ stamp }} 收到 · 记录 {{ r.record_id }}{% if stale %} · 超过 30 秒未更新{% endif %}</small>
+  <p><em class="badge">{{ 'Mock Data' if r.source=='mock' else 'Real Telemetry' }}</em> {{ r.device_id }} · #{{ r.sequence_id }} · Location {{ r.location_id }}</p>
+  <small>Received at {{ stamp }} HKT · Record {{ r.record_id }}{% if stale %} · No update for &gt; 30s{% endif %}</small>
   <main>
     {% for name,key,unit in fields %}
       <section>{{ name }}<strong>{{ r[key] if r[key]!=None else '—' }} <small>{{ unit }}</small></strong></section>
@@ -93,25 +93,25 @@ footer{margin-top:26px;font-size:14px;line-height:1.6}
   </main>
   <aside>{{ tip }}</aside>
 {% else %}
-  <h1>等待第一条上传</h1>
-  <p>请确认 dashboard.py 与 Receiver 的 plantmatch.sqlite3 位于同一目录，且当前筛选条件有记录。</p>
+  <h1>Waiting for First Upload</h1>
+  <p>Please make sure dashboard.py and the Receiver's plantmatch.sqlite3 are in the same directory, and that records match the current filter.</p>
 {% endif %}
 
-<h2>历史窗口特征（{{ features.source }} · {{ features.location_id or '全部位置' }}）</h2>
+<h2>Historical Window Features ({{ features.source }} · {{ features.location_id or 'All Locations' }})</h2>
 <div class="card">
   <p>
-    有效记录：<b>{{ features.valid_records }}</b> 条（排除异常 {{ features.invalid_excluded }} 条） ·
-    时间跨度：<b>{{ features.span_hours }}</b> 小时（{{ '短时/初步评估' if features.is_short_window else '≥24h 窗口' }}） ·
-    完整率：<b>{{ features.completeness_pct }}%</b>
+    Valid Records: <b>{{ features.valid_records }}</b> ({{ features.invalid_excluded }} invalid excluded) ·
+    Span: <b>{{ features.span_hours }}</b> hrs ({{ 'Short Window / Preliminary' if features.is_short_window else '≥24h Window' }}) ·
+    Completeness: <b>{{ features.completeness_pct }}%</b>
   </p>
   {% if features.start_time and features.end_time %}
-    <small>窗口范围：{{ features.start_time }} 至 {{ features.end_time }}</small>
+    <small>Window Range: {{ features.start_time }} to {{ features.end_time }}</small>
   {% endif %}
   <main>
-    <section>均温 / 最低 / 最高<strong>{{ features.temp_mean if features.temp_mean!=None else '—' }} <small>°C</small></strong><small>{{ features.temp_min if features.temp_min!=None else '—' }} ~ {{ features.temp_max if features.temp_max!=None else '—' }} °C</small></section>
-    <section>均照 / 积分代理<strong>{{ features.light_mean if features.light_mean!=None else '—' }} <small>lx</small></strong><small>{{ features.lux_hours_proxy if features.lux_hours_proxy!=None else '—' }} lx·h</small></section>
-    <section>平均空气湿度<strong>{{ features.humidity_mean if features.humidity_mean!=None else '—' }} <small>%</small></strong><small>{{ features.humidity_min if features.humidity_min!=None else '—' }} ~ {{ features.humidity_max if features.humidity_max!=None else '—' }} %</small></section>
-    <section>土壤状态<strong>{{ ('%.1f%%' % features.soil_rel_mean) if features.soil_calibrated and features.soil_rel_mean!=None else '待校准' }}</strong><small>{% if features.soil_raw_mean!=None %}原始 ADC 均值 {{ features.soil_raw_mean }}{% else %}无土壤读数{% endif %}</small></section>
+    <section>Mean / Min / Max Temp<strong>{{ features.temp_mean if features.temp_mean!=None else '—' }} <small>°C</small></strong><small>{{ features.temp_min if features.temp_min!=None else '—' }} ~ {{ features.temp_max if features.temp_max!=None else '—' }} °C</small></section>
+    <section>Mean Light / Proxy<strong>{{ features.light_mean if features.light_mean!=None else '—' }} <small>lx</small></strong><small>{{ features.lux_hours_proxy if features.lux_hours_proxy!=None else '—' }} lx·h</small></section>
+    <section>Mean Air Humidity<strong>{{ features.humidity_mean if features.humidity_mean!=None else '—' }} <small>%</small></strong><small>{{ features.humidity_min if features.humidity_min!=None else '—' }} ~ {{ features.humidity_max if features.humidity_max!=None else '—' }} %</small></section>
+    <section>Soil Status<strong>{{ ('%.1f%%' % features.soil_rel_mean) if features.soil_calibrated and features.soil_rel_mean!=None else 'Uncalibrated' }}</strong><small>{% if features.soil_raw_mean!=None %}Raw ADC Mean {{ features.soil_raw_mean }}{% else %}No soil readings{% endif %}</small></section>
   </main>
   {% for note in features.notes %}
     <div class="warn">{{ note }}</div>
@@ -120,12 +120,12 @@ footer{margin-top:26px;font-size:14px;line-height:1.6}
 
 <div class="grid2">
   <div class="card">
-    <h2>适宜植物推荐 (Top 3)</h2>
+    <h2>Recommended Plants (Top 3)</h2>
     {% if rec.top_k %}
       {% for item in rec.top_k %}
         <div class="rec-item">
-          <b>#{{ loop.index }} {{ item.name_zh_hk }}</b> <small>({{ item.name_en }}) · 得分 {{ item.score }}</small>
-          <div><small>维度：{{ ', '.join(item.dimensions_used) }} · 来源：{{ item.reference_id }}</small></div>
+          <b>#{{ loop.index }} {{ item.name_en or item.name_zh_hk }}</b> <small>({{ item.name_zh_hk }}) · Score {{ item.score }}</small>
+          <div><small>Dimensions: {{ ', '.join(item.dimensions_used) }} · Ref: {{ item.reference_id }}</small></div>
           <ul>
             {% for reason in item.reasons %}<li>{{ reason }}</li>{% endfor %}
           </ul>
@@ -133,29 +133,29 @@ footer{margin-top:26px;font-size:14px;line-height:1.6}
         </div>
       {% endfor %}
     {% else %}
-      <p><small>当前可用维度不足 2 维或有效数据不足，暂不输出硬排序。</small></p>
+      <p><small>Fewer than 2 active evaluation dimensions or insufficient valid data; ranked scores are withheld.</small></p>
     {% endif %}
   </div>
 
   <div class="card">
-    <h2>指定植物养护建议</h2>
+    <h2>Care Advice for Selected Plant</h2>
     {% if advice %}
-      <p><b>{{ advice.name_zh_hk }}</b> · <span class="badge">{{ advice.overall_status }}</span></p>
+      <p><b>{{ selected_plant.name_en or advice.name_zh_hk }}</b> · <span class="badge">{{ advice.overall_status }}</span></p>
       {% for al in advice.alerts %}<div class="warn">{{ al }}</div>{% endfor %}
       <ul>
-        <li><b>浇水：</b>{{ advice.watering_advice }}</li>
-        <li><b>光照：</b>{{ advice.lighting_advice }}</li>
-        <li><b>温度：</b>{{ advice.temperature_advice }}</li>
-        <li><b>湿度：</b>{{ advice.humidity_advice }}</li>
-        <li><b>栽种备注：</b>{{ advice.season_and_note }}</li>
+        <li><b>Watering:</b> {{ advice.watering_advice }}</li>
+        <li><b>Lighting:</b> {{ advice.lighting_advice }}</li>
+        <li><b>Temperature:</b> {{ advice.temperature_advice }}</li>
+        <li><b>Humidity:</b> {{ advice.humidity_advice }}</li>
+        <li><b>Growing Notes:</b> {{ advice.season_and_note }}</li>
       </ul>
     {% else %}
-      <p><small>未找到植物数据库（{{ plants_path }}）。</small></p>
+      <p><small>Plant database not found ({{ plants_path }}).</small></p>
     {% endif %}
   </div>
 </div>
 
-<footer>土壤读数为原始值，尚未校准。短时窗口（&lt;24h）结论仅供初步参考；模拟数据与实测数据已按 source 隔离。</footer>
+<footer>Soil readings are raw values and not yet calibrated. Short-window (&lt;24h) results are preliminary only; real and mock data are isolated by source.</footer>
 </html>"""
 
 
@@ -218,31 +218,31 @@ def home():
 
     t = datetime.fromisoformat(row["received_at"])
     stale = (datetime.now(timezone.utc) - t).total_seconds() > 30
-    title = "最新环境读数"
-    tip = "浇水前请先检查盆土干湿。"
+    title = "Latest Environment Reading"
+    tip = "Check soil moisture before watering."
     if row["device_id"] == "esp_probe":
         title, tip = (
-            "ESP 开机测试已入库",
-            "这条数据由 ESP 单独发送。接通 SW66 后，等待 node_01 的序号连续增加。",
+            "ESP Boot Probe Logged",
+            "This record came from a standalone ESP probe. Once SW66 is connected, watch for increasing sequence numbers from node_01.",
         )
     elif stale:
-        tip = "当前显示的是历史记录，请检查串口是否仍有新上传。"
+        tip = "Showing historical data; please check whether the serial link is still uploading new readings."
     elif row["source"] == "mock":
         tip = (
-            "模拟演示 · "
+            "Mock Demo · "
             + (
-                "光照低于演示阈值 500 lx，可尝试移近窗边。"
+                "Light is below the 500 lx demo threshold; try moving closer to a window."
                 if row["light_lux"] is not None and row["light_lux"] < 500
-                else "请检查盆土干湿。"
+                else "Please check soil moisture."
             )
-            + " 此提示仅演示规则。"
+            + " Demo rule notice only."
         )
 
     fields = [
-        ("温度", "temperature_c", "°C"),
-        ("空气湿度", "humidity_pct", "%"),
-        ("光照", "light_lux", "lx"),
-        ("土壤读数", "soil_raw", "ADC"),
+        ("Temperature", "temperature_c", "°C"),
+        ("Air Humidity", "humidity_pct", "%"),
+        ("Light", "light_lux", "lx"),
+        ("Soil Reading", "soil_raw", "ADC"),
     ]
     return render_template_string(
         PAGE,
