@@ -48,8 +48,8 @@ def build(path):
         recent=lambda t: t is not None and (now()-t).total_seconds()<95
         ok=False
         if recent(s['post']) and s['code'] not in (200,201):
-            title='电脑收到了请求，但保存失败'
-            tip='查看本页的 HTTP 返回码。先保留电池供电，避免丢失缓存。'
+            title='電腦收到了請求，但保存失敗'
+            tip='查看本頁的 HTTP 返回碼。先保留電池供电，避免丢失缓存。'
         elif recent(s['post']) and rows and s['id']==rows[0]['record_id']:
             row=rows[0]
             ok=True
@@ -81,10 +81,7 @@ def build(path):
     return app
 
 if __name__=='__main__':
-    paths=[HOME, HOME.parent, Path(r'D:\cuhk\IERG4230\PlantMatch')]
-    db=next((p/'plantmatch.sqlite3' for p in paths if (p/'plantmatch.sqlite3').is_file()),None)
-    if db is None:
-           db = HOME.parent / "plantmatch.sqlite3"
+    db = HOME.parent / "plantmatch.sqlite3"
     print('Database:',db,flush=True)
     with socket.socket() as test:
         if test.connect_ex(('127.0.0.1',5000))==0:
